@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot - Résultats</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #f5f7fa; padding: 20px; }
+        .stat-card { background: white; border-radius: 15px; padding: 25px; text-align: center; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        .stat-number { font-size: 40px; font-weight: bold; color: #667eea; }
+        .table { background: white; border-radius: 10px; overflow: hidden; }
+        .table th { background: #667eea; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2 class="mb-4"><i class="fas fa-chart-bar"></i>Résultats du Chatbot</h2>
+        
+        <!-- Statistiques -->
+        <div class="row mb-4" id="stats">
+            <div class="col-md-3"><div class="stat-card"><h6>Bots</h6><div class="stat-number" id="bots">-</div></div></div>
+            <div class="col-md-3"><div class="stat-card"><h6>Utilisateurs</h6><div class="stat-number" id="users">-</div></div></div>
+            <div class="col-md-3"><div class="stat-card"><h6>Chats</h6><div class="stat-number" id="chats">-</div></div></div>
+            <div class="col-md-3"><div class="stat-card"><h6>Messages</h6><div class="stat-number" id="messages">-</div></div></div>
+        </div>
+
+        <!-- Bots -->
+        <div class="card mb-4">
+            <div class="card-header"><h5><i class="fas fa-robot"></i>Bots</h5></div>
+            <div class="card-body">
+                <table class="table" id="botsTable">
+                    <thead><tr><th>ID</th><th>Nom</th><th>Slug</th><th>Langue</th><th>Status</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Intents -->
+        <div class="card mb-4">
+            <div class="card-header"><h5><i class="fas fa-comments"></i>Réponses (Intents)</h5></div>
+            <div class="card-body">
+                <table class="table" id="intentsTable">
+                    <thead><tr><th>ID</th><th>Nom</th><th>Mot-clé</th><th>Réponse</th><th>Priorité</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Messages récents -->
+        <div class="card mb-4">
+            <div class="card-header"><h5><i class="fas fa-history"></i>Messages récents</h5></div>
+            <div class="card-body">
+                <table class="table" id="messagesTable">
+                    <thead><tr><th>ID</th><th>Chat</th><th>Type</th><th>Contenu</th><th>Sender</th><th>Temps</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="loadData()">
+            <i class="fas fa-sync-alt"></i>Actualiser
+        </button>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost/chatbot/api/index.php';
+
+        async function loadData() {
+            // Stats
+            try {
+                const res = await fetch(API_URL + '/api/analytics');
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('bots').textContent = data.data.total_bots;
+                    document.getElementById('users').textContent = data.data.total_users;
+                    document.getElementById('chats').textContent = data.data.active_chats;
+                    document.getElementById('messages').textContent = data.data.total_messages;
+                }
+            } catch(e) { console.error(e); }
+
+            // Bots
+            try {
+                const res = await fetch(API_URL + '/api/bots');
+                const data = await res.json();
+                if (data.success) {
+                    document.querySelector('#botsTable tbody').innerHTML = data.data.map(bot => 
+                        `<tr><td>${bot.id}</td><td>${bot.name}</td><td><code>${bot.slug}</code></td><td>${bot.default_language}</td><td><span class="badge bg-${bot.is_active?'success':'secondary'}">${bot.is_active?'Actif':'Inactif'}</span></td></tr>`
+                    ).join('') || '<tr><td colspan="5">Aucun bot</td></tr>';
+                }
+            } catch(e) { console.error(e); }
+
+            // Intents
+            try {
+                const res = await fetch(API_URL + '/api/bots/1/intents');
+                const data = await res.json();
+                if (data.success) {
+                    document.querySelector('#intentsTable tbody').innerHTML = data.data.map(intent => 
+                        `<tr><td>${intent.id}</td><td>${intent.name}</td><td>${(intent.training_phrases||[]).slice(0,2).join(', ')}</td><td>${intent.response_template.substring(0,50)}...</td><td>${intent.priority}</td></tr>`
+                    ).join('') || '<tr><td colspan="5">Aucun intent</td></tr>';
+                }
+            } catch(e) { console.error(e); }
+
+            // Messages (via MySQL direct pour l'instant)
+            document.querySelector('#messagesTable tbody').innerHTML = '<tr><td colspan="6" class="text-center">Chargez les données...</td></tr>';
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
